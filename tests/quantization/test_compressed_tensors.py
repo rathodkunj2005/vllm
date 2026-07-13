@@ -934,6 +934,35 @@ def test_wna16_marlin_moe_w2_scale_sharding(actorder, group_size, part, full, ex
     assert result == expected
 
 
+def test_wna16_marlin_int4_moe_propagates_swiglu_config():
+    from vllm.model_executor.layers.quantization.compressed_tensors.compressed_tensors_moe.compressed_tensors_moe_wna16_marlin import (  # noqa: E501
+        CompressedTensorsWNA16MarlinMoEMethod,
+    )
+
+    method = CompressedTensorsWNA16MarlinMoEMethod.__new__(
+        CompressedTensorsWNA16MarlinMoEMethod
+    )
+    method.num_bits = 4
+    method.group_size = 128
+
+    layer = Mock(
+        w13_weight_scale=torch.tensor(1.0),
+        w2_weight_scale=torch.tensor(2.0),
+        w13_weight_zero_point=None,
+        w2_weight_zero_point=None,
+        swiglu_alpha=1.702,
+        swiglu_beta=1.0,
+        swiglu_limit=7.0,
+    )
+
+    quant_config = method.get_fused_moe_quant_config(layer)
+
+    assert quant_config is not None
+    assert quant_config.gemm1_alpha == 1.702
+    assert quant_config.gemm1_beta == 1.0
+    assert quant_config.gemm1_clamp_limit == 7.0
+
+
 @pytest.mark.skipif(
     not current_platform.is_cuda() or not current_platform.has_device_capability(80),
     reason="MXFP4 requires ampere or newer",
